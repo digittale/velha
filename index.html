@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Velha ✦ Neon</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#070713;
+    --glass:rgba(255,255,255,.06);
+    --glass-strong:rgba(255,255,255,.10);
+    --stroke:rgba(255,255,255,.14);
+    --text:#eaf0ff;
+    --muted:#9aa3c7;
+    --x:#22e3ff;       /* ciano */
+    --o:#ff4d8d;       /* rosa */
+    --x-glow:#22e3ff;
+    --o-glow:#ff4d8d;
+    --gold:#ffd76a;
+    --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    color:var(--text);
+    background:var(--bg);
+    overflow:hidden;
+    display:grid;
+    place-items:center;
+    min-height:100dvh;
+  }
+
+  /* ---------- Fundo aurora animado ---------- */
+  .aurora{position:fixed;inset:0;z-index:-2;overflow:hidden;filter:saturate(1.2)}
+  .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;mix-blend-mode:screen;animation:float 18s ease-in-out infinite}
+  .b1{width:46vmax;height:46vmax;background:#1f5cff;top:-12%;left:-10%;animation-delay:0s}
+  .b2{width:40vmax;height:40vmax;background:#ff2d8d;bottom:-15%;right:-8%;animation-delay:-4s}
+  .b3{width:34vmax;height:34vmax;background:#16e0c0;top:30%;right:20%;animation-delay:-9s}
+  .b4{width:30vmax;height:30vmax;background:#a14dff;bottom:10%;left:18%;animation-delay:-13s}
+  @keyframes float{
+    0%,100%{transform:translate(0,0) scale(1)}
+    33%{transform:translate(6vmax,-4vmax) scale(1.12)}
+    66%{transform:translate(-5vmax,5vmax) scale(.92)}
+  }
+  .grain{position:fixed;inset:0;z-index:-1;opacity:.05;pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  /* ---------- App ---------- */
+  .app{width:min(94vw,440px);padding:6px}
+  .card{
+    position:relative;
+    background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
+    border:1px solid var(--stroke);
+    border-radius:var(--radius);
+    backdrop-filter:blur(22px) saturate(1.3);
+    -webkit-backdrop-filter:blur(22px) saturate(1.3);
+    box-shadow:0 30px 80px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.15);
+    padding:26px 22px 24px;
+    overflow:hidden;
+  }
+  .card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+    background:linear-gradient(140deg,rgba(34,227,255,.5),transparent 35%,transparent 65%,rgba(255,77,141,.5));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.6}
+
+  h1{
+    margin:0 0 2px;text-align:center;font-size:34px;font-weight:800;letter-spacing:.5px;
+    background:linear-gradient(90deg,var(--x),#b58bff,var(--o));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 14px rgba(120,120,255,.35));
+  }
+  .subtitle{text-align:center;color:var(--muted);font-size:13px;margin:0 0 20px;letter-spacing:.3px}
+
+  .screen{display:none;animation:fade .45s ease}
+  .screen.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* Botões */
+  .btn{
+    width:100%;border:1px solid var(--stroke);border-radius:16px;cursor:pointer;
+    color:var(--text);background:var(--glass);
+    font-size:15px;font-weight:600;padding:15px 16px;margin:9px 0;
+    display:flex;align-items:center;gap:12px;justify-content:center;
+    transition:transform .15s, background .2s, box-shadow .25s, border-color .2s;
+    letter-spacing:.3px;
+  }
+  .btn:hover{background:var(--glass-strong);transform:translateY(-2px);box-shadow:0 14px 30px -16px rgba(80,120,255,.6);border-color:rgba(255,255,255,.28)}
+  .btn:active{transform:translateY(0) scale(.98)}
+  .btn .ico{font-size:20px;line-height:1}
+  .btn.primary{background:linear-gradient(120deg,rgba(34,227,255,.22),rgba(255,77,141,.22));border-color:rgba(255,255,255,.25)}
+  .btn.ghost{background:transparent;color:var(--muted);font-weight:500;padding:11px;font-size:13px}
+  .btn.ghost:hover{color:var(--text);box-shadow:none}
+
+  .row{display:flex;gap:10px}
+  .row .btn{margin:9px 0}
+
+  /* Online panel */
+  .field{margin:6px 0 2px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 2px 6px;letter-spacing:.4px;text-transform:uppercase}
+  input.code{
+    width:100%;text-align:center;font-size:26px;font-weight:800;letter-spacing:8px;
+    padding:14px;border-radius:14px;border:1px solid var(--stroke);
+    background:rgba(0,0,0,.25);color:var(--text);text-transform:uppercase;outline:none;
+    transition:border-color .2s,box-shadow .2s;
+  }
+  input.code:focus{border-color:var(--x);box-shadow:0 0 0 3px rgba(34,227,255,.18)}
+  .codebox{
+    text-align:center;margin:14px 0 6px;padding:18px;border-radius:16px;
+    background:rgba(0,0,0,.28);border:1px dashed rgba(255,255,255,.2);
+  }
+  .codebox .big{font-size:38px;font-weight:900;letter-spacing:10px;
+    background:linear-gradient(90deg,var(--x),var(--o));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.5}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--x);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-3px;margin-right:6px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- Tabuleiro ---------- */
+  .statusbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 16px;min-height:30px}
+  .status{font-size:16px;font-weight:700;letter-spacing:.3px}
+  .turn-dot{width:11px;height:11px;border-radius:50%;display:inline-block;box-shadow:0 0 12px currentColor}
+
+  .scoreboard{display:flex;justify-content:space-between;gap:10px;margin-bottom:16px}
+  .score{flex:1;text-align:center;padding:10px 4px;border-radius:14px;background:var(--glass);border:1px solid var(--stroke);transition:.2s}
+  .score .lbl{font-size:11px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+  .score .val{font-size:24px;font-weight:800;margin-top:2px}
+  .score.x .val{color:var(--x)} .score.o .val{color:var(--o)}
+  .score.active{box-shadow:0 0 0 1px rgba(255,255,255,.3),0 10px 30px -14px rgba(120,140,255,.7);transform:translateY(-2px)}
+
+  .board{
+    position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+    aspect-ratio:1;width:100%;margin:2px auto 4px;
+  }
+  .cell{
+    position:relative;border-radius:18px;cursor:pointer;
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.09);
+    display:grid;place-items:center;
+    transition:background .2s,border-color .2s,transform .12s,box-shadow .25s;
+    overflow:hidden;
+  }
+  .cell::after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .25s;
+    background:radial-gradient(circle at center,rgba(255,255,255,.10),transparent 70%)}
+  .cell:hover:not(.taken){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+  .cell:hover:not(.taken)::after{opacity:1}
+  .cell.disabled{cursor:not-allowed}
+  .cell svg{width:62%;height:62%;display:block}
+  .cell .stroke{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+  .cell.x .stroke{stroke:var(--x);filter:drop-shadow(0 0 8px var(--x-glow))}
+  .cell.o .stroke{stroke:var(--o);filter:drop-shadow(0 0 8px var(--o-glow))}
+  .draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw .42s ease forwards}
+  .draw.d2{animation-delay:.18s}
+  @keyframes draw{to{stroke-dashoffset:0}}
+
+  .cell.win{animation:pop .5s ease}
+  .cell.win.x{box-shadow:0 0 0 1px var(--x),0 0 26px -2px var(--x-glow);background:rgba(34,227,255,.10)}
+  .cell.win.o{box-shadow:0 0 0 1px var(--o),0 0 26px -2px var(--o-glow);background:rgba(255,77,141,.10)}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+
+  /* linha de vitória */
+  .winline{position:absolute;height:6px;border-radius:6px;left:0;top:0;transform-origin:left center;
+    background:linear-gradient(90deg,#fff,var(--gold));box-shadow:0 0 18px var(--gold);
+    transform:scaleX(0);pointer-events:none;z-index:5}
+  .winline.show{animation:line .45s .15s ease forwards}
+  @keyframes line{to{transform:scaleX(1) translateY(0)}}
+
+  .actions{display:flex;gap:10px;margin-top:18px}
+
+  /* Toast */
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:rgba(20,22,40,.92);border:1px solid var(--stroke);color:var(--text);
+    padding:12px 20px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;
+    transition:.3s;backdrop-filter:blur(10px);z-index:50;box-shadow:0 14px 40px -16px #000}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* confete */
+  .confetti{position:fixed;top:-12px;width:9px;height:14px;border-radius:2px;z-index:40;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(104vh) rotate(720deg);opacity:.9}}
+
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);
+    background:var(--glass);border:1px solid var(--stroke);padding:5px 11px;border-radius:999px;margin:0 auto 14px;width:fit-content}
+  .center{display:flex;justify-content:center}
+  .live{width:8px;height:8px;border-radius:50%;background:#2bd576;box-shadow:0 0 10px #2bd576;animation:pulse 1.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+</head>
+<body>
+  <div class="aurora">
+    <div class="blob b1"></div><div class="blob b2"></div>
+    <div class="blob b3"></div><div class="blob b4"></div>
+  </div>
+  <div class="grain"></div>
+
+  <div class="app">
+    <div class="card">
+
+      <!-- ===== MENU ===== -->
+      <section id="menu" class="screen active">
+        <h1>Velha ✦ Neon</h1>
+        <p class="subtitle">Jogo da velha do jeito bonito</p>
+        <button class="btn primary" onclick="UI.openOnline()"><span class="ico">🌐</span> Jogar Online</button>
+        <button class="btn" onclick="Game.start('local')"><span class="ico">👥</span> 2 Jogadores (mesmo PC)</button>
+        <button class="btn" onclick="Game.start('cpu')"><span class="ico">🤖</span> Contra o Computador</button>
+      </section>
+
+      <!-- ===== ONLINE MENU ===== -->
+      <section id="online" class="screen">
+        <h1>Online</h1>
+        <p class="subtitle">Joguem de computadores diferentes</p>
+        <button class="btn primary" onclick="Net.host()"><span class="ico">✨</span> Criar Sala</button>
+        <label>Ou entre com um código</label>
+        <div class="field"><input class="code" id="joinCode" maxlength="5" placeholder="• • • • •" oninput="this.value=this.value.toUpperCase()"></div>
+        <button class="btn" onclick="Net.join()"><span class="ico">🔗</span> Entrar na Sala</button>
+        <button class="btn ghost" onclick="UI.show('menu')">← Voltar</button>
+      </section>
+
+      <!-- ===== AGUARDANDO ===== -->
+      <section id="waiting" class="screen">
+        <h1>Sua Sala</h1>
+        <p class="subtitle">Mande o código pro seu amigo</p>
+        <div class="codebox">
+          <div class="big" id="roomCode">·····</div>
+        </div>
+        <button class="btn" onclick="Net.copyCode()"><span class="ico">📋</span> Copiar código</button>
+        <p class="hint"><span class="spinner"></span> Esperando o outro jogador entrar…</p>
+        <button class="btn ghost" onclick="Net.cancel()">← Cancelar</button>
+      </section>
+
+      <!-- ===== CONECTANDO ===== -->
+      <section id="connecting" class="screen">
+        <h1>Conectando</h1>
+        <p class="subtitle">Entrando na sala…</p>
+        <p class="hint"><span class="spinner"></span> Estabelecendo conexão segura (P2P)</p>
+        <button class="btn ghost" onclick="Net.cancel()">← Cancelar</button>
+      </section>
+
+      <!-- ===== JOGO ===== -->
+      <section id="game" class="screen">
+        <div class="center" id="onlineBadge" style="display:none">
+          <span class="badge"><span class="live"></span> Partida online — você é <b id="mySym" style="margin-left:2px">X</b></span>
+        </div>
+
+        <div class="scoreboard">
+          <div class="score x" id="scoreXbox"><div class="lbl" id="lblX">Jogador X</div><div class="val" id="scoreX">0</div></div>
+          <div class="score" id="scoreDbox"><div class="lbl">Empates</div><div class="val" id="scoreD">0</div></div>
+          <div class="score o" id="scoreObox"><div class="lbl" id="lblO">Jogador O</div><div class="val" id="scoreO">0</div></div>
+        </div>
+
+        <div class="statusbar">
+          <span class="turn-dot" id="turnDot"></span>
+          <span class="status" id="status">Vez do X</span>
+        </div>
+
+        <div class="board" id="board"></div>
+
+        <div class="actions">
+          <button class="btn" id="restartBtn" onclick="Game.restart()"><span class="ico">🔄</span> Nova Partida</button>
+          <button class="btn ghost" onclick="Game.quit()" style="flex:0 0 auto;width:auto;padding:11px 16px">Sair</button>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+/* ============================ SVGs animados ============================ */
+const SVG_X = `<svg viewBox="0 0 100 100">
+  <line class="stroke draw" x1="24" y1="24" x2="76" y2="76" style="--len:74"></line>
+  <line class="stroke draw d2" x1="76" y1="24" x2="24" y2="76" style="--len:74"></line>
+</svg>`;
+const SVG_O = `<svg viewBox="0 0 100 100">
+  <circle class="stroke draw" cx="50" cy="50" r="28" style="--len:176"></circle>
+</svg>`;
+
+/* ============================ Utilidades UI ============================ */
+const $ = id => document.getElementById(id);
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+const UI = {
+  show(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    $(id).classList.add('active');
+  },
+  openOnline(){ UI.show('online'); },
+  toast(msg, ms=2200){
+    const t=$('toast'); t.textContent=msg; t.classList.add('show');
+    clearTimeout(UI._t); UI._t=setTimeout(()=>t.classList.remove('show'),ms);
+  }
+};
+
+/* ============================ Som (WebAudio) ============================ */
+const Sound = {
+  ctx:null,
+  ensure(){ if(!this.ctx) try{ this.ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} },
+  beep(freq=440,dur=.08,type='sine',vol=.15){
+    this.ensure(); if(!this.ctx) return;
+    const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,this.ctx.currentTime+dur);
+    o.connect(g).connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime+dur);
+  },
+  place(sym){ this.beep(sym==='X'?520:380,.09,'triangle',.18); },
+  win(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>this.beep(f,.18,'sine',.2),i*110)); },
+  draw(){ this.beep(300,.18,'sawtooth',.12); setTimeout(()=>this.beep(240,.22,'sawtooth',.12),120); }
+};
+
+/* ============================ Jogo ============================ */
+const Game = {
+  board:Array(9).fill(''),
+  turn:'X',
+  over:false,
+  mode:'local',          // local | cpu | online
+  mySym:'X',             // usado no online
+  scores:{X:0,O:0,D:0},
+
+  start(mode){
+    this.mode=mode; this.mySym='X';
+    this.scores={X:0,O:0,D:0};
+    Sound.ensure();
+    $('onlineBadge').style.display = mode==='online' ? 'flex':'none';
+    // rótulos
+    if(mode==='local'){ $('lblX').textContent='Jogador X'; $('lblO').textContent='Jogador O'; }
+    if(mode==='cpu'){ $('lblX').textContent='Você'; $('lblO').textContent='Computador'; }
+    this.updateScores();
+    this.reset(true);
+    UI.show('game');
+  },
+
+  startOnline(mySym){
+    this.mode='online'; this.mySym=mySym;
+    this.scores={X:0,O:0,D:0};
+    Sound.ensure();
+    $('onlineBadge').style.display='flex';
+    $('mySym').textContent=mySym;
+    $('lblX').textContent = mySym==='X'?'Você':'Oponente';
+    $('lblO').textContent = mySym==='O'?'Você':'Oponente';
+    this.updateScores();
+    this.reset(true);
+    UI.show('game');
+  },
+
+  reset(full){
+    this.board=Array(9).fill('');
+    this.turn='X';
+    this.over=false;
+    this.render();
+    this.removeWinline();
+    this.updateStatus();
+    if(this.mode==='cpu' && this.turn!=='X'){ /* humano sempre X */ }
+  },
+
+  restart(){
+    if(this.mode==='online'){
+      Net.send({t:'restart'});
+    }
+    this.reset(true);
+  },
+
+  render(){
+    const b=$('board');
+    b.innerHTML='';
+    for(let i=0;i<9;i++){
+      const c=document.createElement('div');
+      c.className='cell';
+      c.dataset.i=i;
+      if(this.board[i]){
+        c.classList.add('taken', this.board[i].toLowerCase());
+        c.innerHTML = this.board[i]==='X'?SVG_X:SVG_O;
+      }
+      c.addEventListener('click',()=>this.click(i));
+      b.appendChild(c);
+    }
+  },
+
+  click(i){
+    if(this.over || this.board[i]) return;
+    if(this.mode==='online' && this.turn!==this.mySym){ UI.toast('Calma! Não é sua vez 😄'); return; }
+    if(this.mode==='cpu' && this.turn!=='X') return;
+    this.play(i,this.turn);
+    if(this.mode==='online'){ Net.send({t:'move',i, sym:this.mySym}); }
+    if(this.mode==='cpu' && !this.over){ setTimeout(()=>this.cpuMove(),420); }
+  },
+
+  // aplica jogada vinda da rede
+  remoteMove(i){
+    if(this.over || this.board[i]) return;
+    this.play(i,this.turn);
+  },
+
+  play(i,sym){
+    this.board[i]=sym;
+    const cell=$('board').children[i];
+    cell.classList.add('taken',sym.toLowerCase());
+    cell.innerHTML = sym==='X'?SVG_X:SVG_O;
+    Sound.place(sym);
+
+    const combo=this.winner();
+    if(combo){ this.endWin(sym,combo); return; }
+    if(this.board.every(v=>v)){ this.endDraw(); return; }
+
+    this.turn = sym==='X'?'O':'X';
+    this.updateStatus();
+  },
+
+  winner(){
+    for(const w of WINS){
+      const [a,b,c]=w;
+      if(this.board[a] && this.board[a]===this.board[b] && this.board[a]===this.board[c]) return w;
+    }
+    return null;
+  },
+
+  endWin(sym,combo){
+    this.over=true;
+    this.scores[sym]++; this.updateScores();
+    combo.forEach(i=>$('board').children[i].classList.add('win',sym.toLowerCase()));
+    this.drawWinline(combo,sym);
+    Sound.win(); this.confetti(sym);
+    let who;
+    if(this.mode==='online') who = sym===this.mySym?'Você venceu! 🎉':'Você perdeu 😅';
+    else if(this.mode==='cpu') who = sym==='X'?'Você venceu! 🎉':'O computador venceu 🤖';
+    else who = `Jogador ${sym} venceu! 🎉`;
+    this.setStatus(who, sym);
+  },
+
+  endDraw(){
+    this.over=true;
+    this.scores.D++; this.updateScores();
+    Sound.draw();
+    this.setStatus('Deu velha! 🤝', null);
+  },
+
+  /* ---------- CPU (minimax, com leve imperfeição) ---------- */
+  cpuMove(){
+    if(this.over) return;
+    let i;
+    if(Math.random()<0.12){ // 12% de erro → fica divertido, dá pra ganhar
+      const free=this.board.map((v,k)=>v?null:k).filter(v=>v!==null);
+      i=free[Math.floor(Math.random()*free.length)];
+    }else{
+      i=this.bestMove();
+    }
+    this.play(i,'O');
+  },
+  bestMove(){
+    let best=-Infinity,move=null;
+    for(let i=0;i<9;i++){
+      if(!this.board[i]){
+        this.board[i]='O';
+        const s=this.minimax(0,false);
+        this.board[i]='';
+        if(s>best){best=s;move=i;}
+      }
+    }
+    return move;
+  },
+  minimax(depth,isMax){
+    const w=this.winner();
+    if(w){ const s=this.board[w[0]]; return s==='O'?10-depth:depth-10; }
+    if(this.board.every(v=>v)) return 0;
+    if(isMax){
+      let best=-Infinity;
+      for(let i=0;i<9;i++) if(!this.board[i]){ this.board[i]='O'; best=Math.max(best,this.minimax(depth+1,false)); this.board[i]=''; }
+      return best;
+    }else{
+      let best=Infinity;
+      for(let i=0;i<9;i++) if(!this.board[i]){ this.board[i]='X'; best=Math.min(best,this.minimax(depth+1,true)); this.board[i]=''; }
+      return best;
+    }
+  },
+
+  /* ---------- Status / Placar ---------- */
+  updateStatus(){
+    const sym=this.turn;
+    let txt;
+    if(this.mode==='online') txt = sym===this.mySym?'Sua vez':'Vez do oponente';
+    else if(this.mode==='cpu') txt = sym==='X'?'Sua vez':'Pensando…';
+    else txt = `Vez do ${sym}`;
+    this.setStatus(txt, sym);
+  },
+  setStatus(txt,sym){
+    $('status').textContent=txt;
+    const dot=$('turnDot');
+    if(sym){ dot.style.display='inline-block'; dot.style.color = sym==='X'?'var(--x)':'var(--o)'; dot.style.background='currentColor'; }
+    else dot.style.display='none';
+    $('scoreXbox').classList.toggle('active', !this.over && sym==='X');
+    $('scoreObox').classList.toggle('active', !this.over && sym==='O');
+  },
+  updateScores(){
+    $('scoreX').textContent=this.scores.X;
+    $('scoreO').textContent=this.scores.O;
+    $('scoreD').textContent=this.scores.D;
+  },
+
+  /* ---------- Linha de vitória ---------- */
+  drawWinline(combo,sym){
+    const board=$('board');
+    const a=board.children[combo[0]].getBoundingClientRect();
+    const c=board.children[combo[2]].getBoundingClientRect();
+    const br=board.getBoundingClientRect();
+    const x1=a.left+a.width/2-br.left, y1=a.top+a.height/2-br.top;
+    const x2=c.left+c.width/2-br.left, y2=c.top+c.height/2-br.top;
+    const len=Math.hypot(x2-x1,y2-y1), ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+    const line=document.createElement('div');
+    line.className='winline';
+    line.style.width=len+'px';
+    line.style.left=x1+'px'; line.style.top=(y1-3)+'px';
+    line.style.transform=`rotate(${ang}deg) scaleX(0)`;
+    line.style.transformOrigin='left center';
+    board.appendChild(line);
+    requestAnimationFrame(()=>{ line.style.transform=`rotate(${ang}deg) scaleX(1)`; line.classList.add('show'); });
+    this._winline=line;
+  },
+  removeWinline(){ if(this._winline){ this._winline.remove(); this._winline=null; } },
+
+  confetti(sym){
+    const colors = sym==='X'?['#22e3ff','#7ad9ff','#fff','#a14dff']:['#ff4d8d','#ffd76a','#fff','#ff9ec4'];
+    for(let i=0;i<70;i++){
+      const c=document.createElement('div');
+      c.className='confetti';
+      c.style.left=Math.random()*100+'vw';
+      c.style.background=colors[i%colors.length];
+      c.style.animationDuration=(Math.random()*1.5+1.6)+'s';
+      c.style.animationDelay=(Math.random()*.4)+'s';
+      c.style.opacity=Math.random()*.5+.5;
+      document.body.appendChild(c);
+      setTimeout(()=>c.remove(),3600);
+    }
+  },
+
+  quit(){
+    if(this.mode==='online') Net.disconnect();
+    UI.show('menu');
+  }
+};
+
+/* ============================ Online (PeerJS / WebRTC) ============================ */
+const Net = {
+  peer:null, conn:null, isHost:false, code:null,
+
+  randomCode(){
+    const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s=''; for(let i=0;i<5;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+    return s;
+  },
+  peerId(code){ return 'velhaneon-'+code; },
+
+  host(){
+    this.isHost=true;
+    this.code=this.randomCode();
+    $('roomCode').textContent=this.code;
+    UI.show('waiting');
+    this._setup(this.peerId(this.code), true);
+  },
+
+  join(){
+    const code=$('joinCode').value.trim().toUpperCase();
+    if(code.length<5){ UI.toast('Digite o código completo (5 letras)'); return; }
+    this.isHost=false; this.code=code;
+    UI.show('connecting');
+    // peer com id aleatório, depois conecta no host
+    this._setup(null, false, code);
+  },
+
+  _setup(id, asHost, joinCode){
+    try{ if(this.peer) this.peer.destroy(); }catch(e){}
+    this.peer = id ? new Peer(id) : new Peer();
+
+    this.peer.on('open',()=>{
+      if(asHost){
+        this.peer.on('connection', c=>{ this._bind(c); });
+      }else{
+        const c=this.peer.connect(this.peerId(joinCode),{reliable:true});
+        this._bind(c);
+      }
+    });
+
+    this.peer.on('error',err=>{
+      console.warn(err);
+      if(String(err).includes('unavailable-id')){
+        // colisão de código (raro) — tenta de novo
+        if(asHost){ this.code=this.randomCode(); $('roomCode').textContent=this.code; this._setup(this.peerId(this.code),true); return; }
+      }
+      if(String(err.type)==='peer-unavailable'){
+        UI.toast('Sala não encontrada. Confira o código.');
+        UI.show('online'); return;
+      }
+      UI.toast('Falha de conexão. Tente de novo.');
+      if(!this.conn) UI.show(asHost?'online':'online');
+    });
+  },
+
+  _bind(conn){
+    this.conn=conn;
+    conn.on('open',()=>{
+      if(this.isHost){
+        // host é X, manda começar pro convidado (que será O)
+        this.send({t:'begin', youAre:'O'});
+        Game.startOnline('X');
+        UI.toast('Oponente conectado! 🎮');
+      }
+    });
+    conn.on('data',d=>this._onData(d));
+    conn.on('close',()=>{
+      if(Game.mode==='online' && !Game.over){ UI.toast('O oponente saiu 😢'); }
+      else UI.toast('Conexão encerrada');
+      setTimeout(()=>{ if(document.getElementById('game').classList.contains('active')) Game.quit(); },300);
+    });
+  },
+
+  _onData(d){
+    switch(d.t){
+      case 'begin':      // recebido pelo convidado
+        Game.startOnline(d.youAre);
+        UI.toast('Conectado! Boa partida 🎮');
+        break;
+      case 'move':
+        Game.remoteMove(d.i);
+        break;
+      case 'restart':
+        Game.reset(true);
+        UI.toast('Nova partida!');
+        break;
+    }
+  },
+
+  send(obj){ if(this.conn && this.conn.open) this.conn.send(obj); },
+
+  copyCode(){
+    const code=this.code||'';
+    navigator.clipboard?.writeText(code).then(
+      ()=>UI.toast('Código copiado! 📋'),
+      ()=>UI.toast('Código: '+code)
+    );
+  },
+
+  cancel(){ this.disconnect(); UI.show('online'); },
+
+  disconnect(){
+    try{ if(this.conn) this.conn.close(); }catch(e){}
+    try{ if(this.peer) this.peer.destroy(); }catch(e){}
+    this.conn=null; this.peer=null;
+  }
+};
+
+/* recolore o cursor inicial */
+window.addEventListener('load',()=>{ Game.setStatus('Vez do X','X'); });
+</script>
+</body>
+</html>
